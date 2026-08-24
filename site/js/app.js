@@ -8,7 +8,7 @@ let versaoAtual = null;
 function faviconUrl(url) {
   try {
     const dominio = new URL(url).hostname;
-    return `https://icons.duckduckgo.com/ip3/${dominio}.ico`;
+    return `https://www.google.com/s2/favicons?sz=64&domain=${dominio}`;
   } catch (e) {
     return '';
   }
@@ -122,6 +122,13 @@ async function iniciar() {
   Layout.iniciar();
 
   document.querySelector('#busca').addEventListener('input', renderizarAtalhos);
+
+  document.querySelector('#btn-sair').addEventListener('click', () => {
+    Auth.logout();
+    document.querySelector('#tela-hub').style.display = 'none';
+    document.querySelector('#tela-login').style.display = 'flex';
+    document.querySelector('#form-login').reset();
+  });
 
   document.querySelector('#form-login').addEventListener('submit', async (e) => {
     e.preventDefault();

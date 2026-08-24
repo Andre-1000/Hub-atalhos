@@ -110,6 +110,17 @@ body {
 }
 .layout-switch button.active { background: var(--ambar); }
 
+#btn-sair {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.3);
+  color: var(--texto-claro);
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#btn-sair:hover { background: rgba(255,255,255,.1); }
+
 /* ---------- Formulário de novo atalho (só admin) ---------- */
 #form-novo-atalho {
   display: flex;
