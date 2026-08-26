@@ -43,6 +43,20 @@
   <div id="lista-atalhos"></div>
 </section>
 
+<!-- Modal de edição de atalho (só aparece pra quem tem perfil administrador) -->
+<div class="overlay" id="overlay-editar">
+  <form class="modal" id="form-editar">
+    <h3>Editar atalho</h3>
+    <input type="hidden" id="editar-id">
+    <input type="text" id="editar-nome" placeholder="Nome do sistema" required>
+    <input type="text" id="editar-url" placeholder="URL" required>
+    <div class="modal-acoes">
+      <button type="button" id="editar-cancelar">Cancelar</button>
+      <button type="submit" class="primario">Salvar</button>
+    </div>
+  </form>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/kv.js"></script>

@@ -162,10 +162,14 @@ body {
   color: var(--texto);
   height: 100%;
 }
-.atalho-excluir {
+.atalho-acoes {
   position: absolute;
+  display: flex;
+  gap: 4px;
+}
+.atalho-editar,
+.atalho-excluir {
   border: none;
-  background: var(--erro);
   color: white;
   border-radius: 50%;
   width: 20px;
@@ -174,6 +178,8 @@ body {
   cursor: pointer;
   line-height: 1;
 }
+.atalho-editar { background: var(--azul-800); }
+.atalho-excluir { background: var(--erro); }
 
 /* --- layout: grid (padrão) --- */
 body[data-layout="grid"] #lista-atalhos {
@@ -186,7 +192,7 @@ body[data-layout="grid"] .atalho-link:hover { background: var(--aco-300); }
 body[data-layout="grid"] .atalho-icone { width: 34px; height: 34px; border-radius: 8px; margin-bottom: 6px; }
 body[data-layout="grid"] .atalho-nome { font-size: 11px; font-weight: 600; }
 body[data-layout="grid"] .atalho-dominio { display: none; }
-body[data-layout="grid"] .atalho-excluir { top: 0; right: 0; }
+body[data-layout="grid"] .atalho-acoes { top: 0; right: 0; }
 
 /* --- layout: cards --- */
 body[data-layout="cards"] #lista-atalhos {
@@ -206,7 +212,7 @@ body[data-layout="cards"] .atalho-link:hover { box-shadow: 0 4px 14px rgba(0,0,0
 body[data-layout="cards"] .atalho-icone { width: 44px; height: 44px; border-radius: 10px; margin-bottom: 10px; }
 body[data-layout="cards"] .atalho-nome { font-size: 13px; font-weight: 700; }
 body[data-layout="cards"] .atalho-dominio { display: none; }
-body[data-layout="cards"] .atalho-excluir { top: 8px; right: 8px; }
+body[data-layout="cards"] .atalho-acoes { top: 8px; right: 8px; }
 
 /* --- layout: lista --- */
 body[data-layout="lista"] #lista-atalhos { display: flex; flex-direction: column; gap: 4px; }
@@ -221,7 +227,47 @@ body[data-layout="lista"] .atalho-link:hover { background: var(--aco-300); }
 body[data-layout="lista"] .atalho-icone { width: 22px; height: 22px; border-radius: 5px; flex-shrink: 0; }
 body[data-layout="lista"] .atalho-nome { font-size: 14px; font-weight: 600; flex-shrink: 0; }
 body[data-layout="lista"] .atalho-dominio { font-size: 12px; color: var(--aco-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; }
-body[data-layout="lista"] .atalho-excluir { position: static; margin-left: 10px; }
+body[data-layout="lista"] .atalho-acoes { position: static; margin-left: 10px; }
+
+/* ---------- Modal de edição ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 30, 46, .5);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.overlay.show { display: flex; }
+.modal {
+  background: white;
+  border-radius: var(--raio);
+  padding: 22px;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal h3 { margin: 0 0 6px; font-size: 16px; }
+.modal input {
+  padding: 9px 10px;
+  border: 1px solid var(--aco-300);
+  border-radius: 6px;
+  font-size: 14px;
+}
+.modal-acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.modal-acoes button {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--aco-300);
+  background: white;
+  cursor: pointer;
+  font-size: 14px;
+}
+.modal-acoes button.primario { background: var(--ambar); color: var(--azul-900); border-color: var(--ambar); font-weight: 700; }
 
 @media (max-width: 480px) {
   #tela-hub header { padding: 12px 16px; }
