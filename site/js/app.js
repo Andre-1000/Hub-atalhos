@@ -5,13 +5,21 @@
 let atalhosAtuais = [];
 let versaoAtual = null;
 
-function faviconUrl(url) {
+function faviconAutomatico(url) {
   try {
     const dominio = new URL(url).hostname;
     return `https://icons.duckduckgo.com/ip3/${dominio}.ico`;
   } catch (e) {
     return '';
   }
+}
+
+// Ícone customizado (cadastrado manualmente pelo admin) tem prioridade
+// sobre o favicon automático — útil pra sistemas internos sem favicon
+// próprio (ex: sites hospedados no Render, que compartilham o mesmo
+// ícone genérico quando buscados automaticamente).
+function iconeExibido(atalho) {
+  return atalho.icone && atalho.icone.trim() ? atalho.icone.trim() : faviconAutomatico(atalho.url);
 }
 
 function ordenarAtalhos(atalhos) {
@@ -43,7 +51,7 @@ function renderizarAtalhos() {
     item.className = 'atalho-item';
     item.innerHTML = `
       <a href="${atalho.url}" target="_blank" rel="noopener" class="atalho-link">
-        <img src="${faviconUrl(atalho.url)}" alt="" class="atalho-icone" loading="lazy">
+        <img src="${iconeExibido(atalho)}" alt="" class="atalho-icone" loading="lazy">
         <span class="atalho-nome">${atalho.nome}</span>
         <span class="atalho-dominio">${new URL(atalho.url).hostname}</span>
       </a>
@@ -85,11 +93,12 @@ async function salvarAtalhosAtuais() {
   versaoAtual = resultado.versao;
 }
 
-async function adicionarAtalho(nome, url) {
+async function adicionarAtalho(nome, url, icone) {
   atalhosAtuais.push({
     id: crypto.randomUUID(),
     nome,
     url,
+    icone: icone || null,
     categoria: null,
     ordem: atalhosAtuais.length,
     criado_em: new Date().toISOString(),
@@ -134,6 +143,7 @@ function abrirEdicao(id) {
   document.querySelector('#editar-id').value = atalho.id;
   document.querySelector('#editar-nome').value = atalho.nome;
   document.querySelector('#editar-url').value = atalho.url;
+  document.querySelector('#editar-icone').value = atalho.icone || '';
   document.querySelector('#overlay-editar').classList.add('show');
 }
 
@@ -142,10 +152,10 @@ function fecharEdicao() {
   document.querySelector('#form-editar').reset();
 }
 
-async function salvarEdicao(id, nome, url) {
+async function salvarEdicao(id, nome, url, icone) {
   const anterior = atalhosAtuais;
   atalhosAtuais = atalhosAtuais.map((a) =>
-    a.id === id ? { ...a, nome, url, atualizado_em: new Date().toISOString() } : a
+    a.id === id ? { ...a, nome, url, icone: icone || null, atualizado_em: new Date().toISOString() } : a
   );
   try {
     await salvarAtalhosAtuais();
@@ -200,9 +210,10 @@ async function iniciar() {
     e.preventDefault();
     const nome = document.querySelector('#novo-nome').value.trim();
     let url = document.querySelector('#novo-url').value.trim();
+    const icone = document.querySelector('#novo-icone').value.trim();
     if (!nome || !url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    await adicionarAtalho(nome, url);
+    await adicionarAtalho(nome, url, icone);
     e.target.reset();
   });
 
@@ -211,9 +222,10 @@ async function iniciar() {
     const id = document.querySelector('#editar-id').value;
     const nome = document.querySelector('#editar-nome').value.trim();
     let url = document.querySelector('#editar-url').value.trim();
+    const icone = document.querySelector('#editar-icone').value.trim();
     if (!nome || !url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    await salvarEdicao(id, nome, url);
+    await salvarEdicao(id, nome, url, icone);
   });
 
   document.querySelector('#editar-cancelar').addEventListener('click', fecharEdicao);
