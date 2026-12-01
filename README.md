@@ -1,72 +1,45 @@
 # Hub-atalhos
 
-Portal de atalhos internos (Hub / Ferramenta de Atalhos / FA).
-Reaproveita o login do RAD Digital — sem sistema de autenticação próprio.
-
-Ver `Hub_Trivia_Trens_continuidade.md` pra todo o histórico de decisões.
+Hub de atalhos internos (Hub / Ferramenta de Atalhos / FA).
+Qualquer pessoa com o link vê os atalhos. Só administradores editam, com uma senha única de admin.
 
 ## Estrutura
 
-- `site/` — front-end estático, deploy no Render.
-- `worker/` — Cloudflare Worker, único ponto com acesso ao Cloudflare KV.
+- `site/` — front-end estático (HTML/CSS/JS puro, sem build), deploy no Render.
+- `worker/` — Cloudflare Worker: único ponto com acesso ao Cloudflare KV e quem valida a senha.
+
+## Como funciona o login de admin
+
+1. O admin clica em "Admin" e digita a senha.
+2. A página envia a senha ao Worker (`POST /login`). Se bater com o segredo `ADMIN_SENHA`, o Worker devolve um token que vale 8 horas.
+3. A página guarda só o token (em `sessionStorage`, some ao fechar a aba). A senha não fica salva.
+4. Toda gravação (`POST /atalhos`) exige o token; o Worker valida a cada chamada. Esconder botões na página é só aparência.
+
+Proteções: o token é assinado com a própria senha (trocar a senha derruba todas as sessões);
+5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
+
+Limite conhecido: a senha é única, então o Hub não registra quem editou.
+Quando um admin sair, troque a senha.
+
+## Configuração
+
+No painel do Cloudflare → Worker `hub-atalhos-worker` → Configurações → "Variáveis e segredos":
+adicionar o **Segredo** `ADMIN_SENHA` (use 12+ caracteres). Para trocar a senha, edite o segredo — sem deploy.
 
 ## Rodar localmente
 
-`site/` não precisa de build — abrir `site/index.html` num navegador já funciona,
-contanto que `site/js/config.js` aponte pro Worker já publicado (o Worker precisa
-estar no ar; não dá pra rodar o KV localmente sem `wrangler dev`).
+`site/` não precisa de build: servir a pasta (ex: `python -m http.server 8000` dentro de `site/`).
+Para testar local, adicione `http://localhost:8000` em `ORIGENS_PERMITIDAS` no `worker/index.js`.
 
-## Deploy do site/ (Render)
+## Deploy
 
-1. Criar um novo **Static Site** no Render, apontando pra pasta `site/` deste repositório.
-2. Sem build command — é HTML/CSS/JS puro.
-3. Depois do primeiro deploy, copiar a URL gerada (ex: `https://hub-atalhos-xxxx.onrender.com`)
-   e atualizar em dois lugares:
-   - `worker/index.js` → array `ORIGENS_PERMITIDAS`
-   - `config/settings.py` do **RAD** → `CORS_ALLOWED_ORIGINS` (pendência técnica do documento de continuidade)
+- **site/** — Render Static Site, Publish Directory `site`, sem build command.
+- **worker/** — Cloudflare Workers Builds ligado a este repositório (diretório raiz `/worker`, comando `npx wrangler deploy`).
+  O binding do KV vem do `wrangler.toml`. O segredo `ADMIN_SENHA` persiste entre deploys.
 
-## Deploy do worker/ (Cloudflare Workers)
+## Rotas do Worker
 
-Requer conta Cloudflare e `wrangler` (CLI oficial).
-
-```bash
-cd worker
-npx wrangler login
-npx wrangler kv namespace create ATALHOS_KV
-# copiar o ID retornado pro wrangler.toml (criar esse arquivo, ver abaixo)
-npx wrangler deploy
-```
-
-Criar `worker/wrangler.toml`:
-
-```toml
-name = "hub-atalhos-worker"
-main = "index.js"
-compatibility_date = "2026-08-19"
-
-[[kv_namespaces]]
-binding = "ATALHOS_KV"
-id = "COLAR-O-ID-AQUI"
-```
-
-Depois do deploy, copiar a URL do Worker (ex: `https://hub-atalhos-worker.SEU-SUBDOMINIO.workers.dev`)
-e atualizar em `site/js/config.js` → `WORKER_BASE_URL`.
-
-## Pendências no lado do RAD (repositório separado, ver decisão 1)
-
-Estas rotas ainda **não existem** no RAD e precisam ser implementadas lá
-(não fazem parte deste repositório):
-
-- `POST /usuarios/gerar-codigo-acesso/` — decisão 9
-- `GET /usuarios/entrar-com-codigo/` — decisão 9
-- `CORS_ALLOWED_ORIGINS` liberando o domínio do Hub — pendência de CORS
-
-`POST /usuarios/login/` e `GET /usuarios/validar-token/` **já existem** e são
-usadas como estão.
-<!-- deploy inicial do worker -->
-Trigger primeiro deploy do worker
-<!-- deploy inicial do worker -->
-correção do formato wrangler.toml
-tentando denovo
-tentativa 2
-
+- `GET /atalhos` — lista (aberta).
+- `POST /login` — `{ senha }` → `{ token, exp }`. 401 senha errada, 429 bloqueado por tentativas.
+- `GET /eu` — 200 se o token ainda vale, 401 se não.
+- `POST /atalhos` — grava a lista inteira. 401 sessão inválida/expirada, 409 versão antiga, 400 dados inválidos.

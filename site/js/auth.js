@@ -1,117 +1,73 @@
-// auth.js — TODA comunicação com o RAD fica isolada aqui (decisão 7 do
-// documento de continuidade). Nenhum outro arquivo deve chamar o RAD
-// diretamente. Se um dia trocar o provedor de login, é este o único
-// arquivo a reescrever.
+// auth.js — ÚNICO arquivo que sabe como o admin se identifica (hoje: senha única).
+// O resto do código só usa: iniciar, entrar, logout, getToken, isAdmin, isLoggedIn.
+// Trocar o método de login no futuro = reescrever só este arquivo.
 //
-// O token do RAD é tratado como uma string opaca em todo o projeto —
-// nenhuma lógica aqui ou em outro lugar tenta decodificar ou assumir
-// formato dele (decisão 7).
+// Só quem edita precisa entrar; ver a lista é aberto.
+// A senha NÃO fica guardada: o Worker devolve um token que vale 8 horas e fica
+// em sessionStorage (some ao fechar a aba). Quem valida o token é sempre o Worker.
 
 const Auth = (() => {
-  function getToken() {
-    return localStorage.getItem(CONFIG.TOKEN_STORAGE_KEY);
+  let token = null;
+  let aoMudar = () => {};
+
+  function salvar(t, exp) {
+    try { sessionStorage.setItem(CONFIG.TOKEN_STORAGE_KEY, JSON.stringify({ t, exp })); } catch (e) { /* ignora */ }
+  }
+  function ler() {
+    try { return JSON.parse(sessionStorage.getItem(CONFIG.TOKEN_STORAGE_KEY)); } catch (e) { return null; }
+  }
+  function apagar() {
+    try { sessionStorage.removeItem(CONFIG.TOKEN_STORAGE_KEY); } catch (e) { /* ignora */ }
   }
 
-  function getPerfis() {
-    const raw = localStorage.getItem(CONFIG.TOKEN_STORAGE_KEY + '_perfis');
-    try {
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function isAdmin() {
-    return getPerfis().includes('administrador');
-  }
-
-  function isLoggedIn() {
-    return !!getToken();
-  }
-
-  function saveSession(token, perfis) {
-    localStorage.setItem(CONFIG.TOKEN_STORAGE_KEY, token);
-    localStorage.setItem(CONFIG.TOKEN_STORAGE_KEY + '_perfis', JSON.stringify(perfis || []));
-  }
-
-  function clearSession() {
-    localStorage.removeItem(CONFIG.TOKEN_STORAGE_KEY);
-    localStorage.removeItem(CONFIG.TOKEN_STORAGE_KEY + '_perfis');
-  }
-
-  // Decisão 2: POST /usuarios/login/ — login/senha, devolve token + perfis.
-  async function login(loginValue, senha) {
-    const resp = await fetch(`${CONFIG.RAD_BASE_URL}/usuarios/login/`, {
+  async function entrar(senha) {
+    const resp = await fetch(`${CONFIG.WORKER_BASE_URL}/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login: loginValue, senha }),
+      body: JSON.stringify({ senha }),
     });
-
-    if (!resp.ok) {
-      const erro = await resp.json().catch(() => ({}));
-      throw new AuthError(resp.status, erro);
-    }
-
-    const data = await resp.json();
-    saveSession(data.token, data.perfis);
-    return data;
-  }
-
-  // Decisão 6: reconfirma o perfil na hora de editar, não confia no que
-  // já está salvo localmente. Usa GET /usuarios/validar-token/.
-  async function revalidarToken() {
-    const token = getToken();
-    if (!token) throw new AuthError(401, { detail: 'Sem sessão ativa.' });
-
-    const resp = await fetch(`${CONFIG.RAD_BASE_URL}/usuarios/validar-token/`, {
-      headers: { Authorization: `Token ${token}` },
-    });
-
-    if (!resp.ok) {
-      clearSession();
-      throw new AuthError(resp.status, await resp.json().catch(() => ({})));
-    }
-
-    const data = await resp.json();
-    // mantém a lista de perfis local sincronizada com o que o RAD confirmou agora
-    if (data.perfis) {
-      localStorage.setItem(CONFIG.TOKEN_STORAGE_KEY + '_perfis', JSON.stringify(data.perfis));
-    }
-    return data;
-  }
-
-  // Decisão 9: handoff de sessão pro RAD via código de uso único.
-  // Chamado só no momento em que o usuário clica no card do RAD.
-  async function entrarNoRad() {
-    const token = getToken();
-    if (!token) throw new AuthError(401, { detail: 'Sem sessão ativa.' });
-
-    const resp = await fetch(`${CONFIG.RAD_BASE_URL}/usuarios/gerar-codigo-acesso/`, {
-      method: 'POST',
-      headers: { Authorization: `Token ${token}` },
-    });
-
-    if (!resp.ok) {
-      throw new AuthError(resp.status, await resp.json().catch(() => ({})));
-    }
-
-    const { codigo } = await resp.json();
-    // O navegador visita essa URL; o RAD troca o código pela sessão dele
-    // mesmo e redireciona pro painel. O Hub nunca escreve no storage do RAD.
-    window.open(`${CONFIG.RAD_BASE_URL}/usuarios/entrar-com-codigo/?codigo=${encodeURIComponent(codigo)}`, '_blank');
+    const dados = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new AuthError(dados.detail || 'Não foi possível entrar.');
+    token = dados.token;
+    salvar(dados.token, dados.exp);
+    aoMudar();
   }
 
   function logout() {
-    clearSession();
+    token = null;
+    apagar();
+    aoMudar();
   }
 
-  return { login, logout, isLoggedIn, isAdmin, getToken, getPerfis, revalidarToken, entrarNoRad };
+  // aoMudarCallback é chamado sempre que o estado de login muda.
+  async function iniciar(aoMudarCallback) {
+    aoMudar = aoMudarCallback;
+    const guardado = ler();
+    if (!guardado || !guardado.exp || guardado.exp * 1000 < Date.now() + 5000) {
+      apagar();
+      return;
+    }
+    // Confirma com o Worker (a senha pode ter sido trocada desde então).
+    try {
+      const resp = await fetch(`${CONFIG.WORKER_BASE_URL}/eu`, {
+        headers: { Authorization: `Bearer ${guardado.t}` },
+      });
+      if (!resp.ok) throw new Error('inválido');
+      token = guardado.t;
+      aoMudar();
+    } catch (e) {
+      apagar();
+    }
+  }
+
+  return {
+    iniciar,
+    entrar,
+    logout,
+    getToken: () => token,
+    isAdmin: () => !!token,
+    isLoggedIn: () => !!token,
+  };
 })();
 
-class AuthError extends Error {
-  constructor(status, body) {
-    super(body?.detail || `Erro de autenticação (${status})`);
-    this.status = status;
-    this.body = body;
-  }
-}
+class AuthError extends Error {}
